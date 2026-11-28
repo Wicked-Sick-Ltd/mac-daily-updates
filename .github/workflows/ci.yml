@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Static checks and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Shell syntax
+        run: |
+          bash -n daily-update.sh
+          bash -n .cursor/install.sh
+
+      - name: ShellCheck
+        run: shellcheck -x daily-update.sh .cursor/install.sh .cursor/install_test.sh tests/run_step_test.sh
+
+      - name: Plists parse
+        run: |
+          python3 -c 'import plistlib, pathlib
+          for path in pathlib.Path(".").rglob("*.plist"):
+              if ".git" in path.parts:
+                  continue
+              with path.open("rb") as handle:
+                  plistlib.load(handle)
+              print(path)'
+
+      - name: Installer regression checks
+        run: bash .cursor/install_test.sh
+
+      - name: run_step failure tracking
+        run: bash tests/run_step_test.sh
+
+      - name: No network details in published files
+        run: python3 tests/agent_instruction_network_disclosure_test.py
+
+  macos-dry-run:
+    name: Dry run on macOS (system bash 3.2)
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: daily-update.sh --dry-run
+        run: ./daily-update.sh --dry-run

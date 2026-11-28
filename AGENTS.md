@@ -13,16 +13,19 @@ Portfolio lists are omitted because this repo is public. See the inventory for r
 
 ## Project Structure
 
-A shell script that automates daily maintenance on macOS — keeping Homebrew, npm, pip3, Ruby gems, Mac App Store apps, VS Code, and system tools up to date.
+A shell script that automates daily maintenance on macOS — updating Homebrew, npm, Python CLI tools, Ruby gems and VS Code extensions, and reporting pending macOS and Mac App Store updates.
 
-- Key files: `daily-update.sh`.
+- Key files: `daily-update.sh`, `com.craigfletcher.daily-update.plist` (launchd), `tests/`, `.github/workflows/ci.yml`.
 
 ## Development and Validation
 
 Run commands from the repository root unless the component documentation says otherwise. Configure local dependencies and test services before application tests.
 
 - `bash -n daily-update.sh` — check shell syntax without running operational actions.
-- On Linux cloud agents, also run `shellcheck` on the shell scripts and parse `*.plist` with Python `plistlib`. See the README section "Cloud agent environment". Do not run `daily-update.sh`, Homebrew, or `softwareupdate` there. Report pre-existing shellcheck findings; do not change maintenance behaviour to clear them.
+- `bash tests/run_step_test.sh` and `python3 tests/agent_instruction_network_disclosure_test.py` — offline tests.
+- `./daily-update.sh --dry-run` — macOS only; CI also runs it on `macos-latest`.
+- On Linux cloud agents, also run `shellcheck` on the shell scripts and parse `*.plist` with Python `plistlib`. See the README section "Cloud agent environment". Do not run `daily-update.sh`, Homebrew, or `softwareupdate` there. Do not change maintenance behaviour just to clear a shellcheck finding.
+- CI (`.github/workflows/ci.yml`) runs all of these on every pull request.
 
 ## Coding and Testing
 
