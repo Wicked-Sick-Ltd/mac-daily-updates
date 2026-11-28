@@ -93,6 +93,11 @@ elif [[ -f /usr/local/bin/brew ]]; then
     eval "$(/usr/local/bin/brew shellenv)"
 fi
 
+# User-level tool installs (pipx puts its apps here); pyenv shims go ahead of it
+if [[ -d "${HOME}/.local/bin" ]]; then
+    export PATH="${HOME}/.local/bin:${PATH}"
+fi
+
 # Ensure pyenv shims are in PATH (ahead of Homebrew)
 if [[ -d "${HOME}/.pyenv" ]]; then
     export PYENV_ROOT="${HOME}/.pyenv"
@@ -250,8 +255,17 @@ fi
 # ─── 7. pip3 ────────────────────────────────────────────────────
 section "Python"
 PYTHON_DONE=false
-if command -v pipx &>/dev/null; then
-    run_step "Upgrading pipx apps" pipx upgrade-all
+# A pyenv shim exists for every tool any pyenv version ever had, and fails
+# when the active version lacks it, so resolve a pipx shim to the real binary.
+PIPX="$(command -v pipx || true)"
+if [[ -n "${PYENV_ROOT:-}" && "$PIPX" == "${PYENV_ROOT}/shims/"* ]]; then
+    PIPX="$(pyenv which pipx 2>/dev/null)" || PIPX=""
+    if [[ -z "$PIPX" && -x "${HOMEBREW_PREFIX:-}/bin/pipx" ]]; then
+        PIPX="${HOMEBREW_PREFIX}/bin/pipx"
+    fi
+fi
+if [[ -n "$PIPX" ]]; then
+    run_step "Upgrading pipx apps" "$PIPX" upgrade-all
     add_summary "pipx: Apps upgraded"
     PYTHON_DONE=true
 fi
@@ -265,9 +279,9 @@ if command -v pyenv &>/dev/null; then
 fi
 if [[ -n "${PYENV_ROOT:-}" && "$PYENV_PIP3" == "${PYENV_ROOT}/versions/"* ]]; then
     run_step "Upgrading pip, setuptools, wheel (pyenv)" \
-        pip3 install --upgrade pip setuptools wheel
+        "$PYENV_PIP3" install --upgrade pip setuptools wheel
 
-    PIP_OUTDATED=$(pip3 list --outdated --format=columns 2>/dev/null || true)
+    PIP_OUTDATED=$("$PYENV_PIP3" list --outdated --format=columns 2>/dev/null || true)
     if [[ -z "$PIP_OUTDATED" ]] || { [[ "$PIP_OUTDATED" == *"Package"*"Version"* ]] && [[ $(echo "$PIP_OUTDATED" | wc -l) -le 2 ]]; }; then
         log "  All pip3 packages are up to date"
         add_summary "pip3 (pyenv): Up to date"
