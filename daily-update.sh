@@ -260,9 +260,12 @@ PYTHON_DONE=false
 PIPX="$(command -v pipx || true)"
 if [[ -n "${PYENV_ROOT:-}" && "$PIPX" == "${PYENV_ROOT}/shims/"* ]]; then
     PIPX="$(pyenv which pipx 2>/dev/null)" || PIPX=""
-    if [[ -z "$PIPX" && -x "${HOMEBREW_PREFIX:-}/bin/pipx" ]]; then
-        PIPX="${HOMEBREW_PREFIX}/bin/pipx"
-    fi
+    # Next pipx in PATH order behind the shims
+    for candidate in "${HOME}/.local/bin/pipx" "${HOMEBREW_PREFIX:-}/bin/pipx"; do
+        if [[ -z "$PIPX" && -x "$candidate" ]]; then
+            PIPX="$candidate"
+        fi
+    done
 fi
 if [[ -n "$PIPX" ]]; then
     run_step "Upgrading pipx apps" "$PIPX" upgrade-all
