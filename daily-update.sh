@@ -96,7 +96,7 @@ fi
 # Ensure pyenv shims are in PATH (ahead of Homebrew)
 if [[ -d "${HOME}/.pyenv" ]]; then
     export PYENV_ROOT="${HOME}/.pyenv"
-    export PATH="${PYENV_ROOT}/shims:${PATH}"
+    export PATH="${PYENV_ROOT}/shims:${PYENV_ROOT}/bin:${PATH}"
 fi
 
 # Ensure npm global bin is in PATH
@@ -112,10 +112,14 @@ fi
 
 # Install gems where `gem install` puts them (Homebrew Ruby's own, user-writable
 # gem dir). Only Apple's Ruby has a root-owned gem dir; use the user dir there.
+# A ruby that fails to run (stub or broken install) must not abort the run.
+GEM_DIR=""
 if command -v ruby &>/dev/null; then
-    GEM_DIR="$(ruby -e 'print Gem.dir')"
-    if [[ ! -w "$GEM_DIR" ]]; then
-        GEM_HOME="$(ruby -e 'print Gem.user_dir')"
+    GEM_DIR="$(ruby -e 'print Gem.dir' 2>/dev/null)" || GEM_DIR=""
+fi
+if [[ -n "$GEM_DIR" && ! -w "$GEM_DIR" ]]; then
+    GEM_HOME="$(ruby -e 'print Gem.user_dir' 2>/dev/null)" || GEM_HOME=""
+    if [[ -n "$GEM_HOME" ]]; then
         export GEM_HOME
         export PATH="${GEM_HOME}/bin:${PATH}"
     fi
@@ -252,8 +256,14 @@ if command -v pipx &>/dev/null; then
     PYTHON_DONE=true
 fi
 # Only upgrade pip in a user-managed Python (pyenv). Homebrew's Python is
-# externally managed (PEP 668) and Homebrew says not to pip-upgrade it.
-if [[ "$(command -v pip3 || true)" == "${HOME}/.pyenv/"* ]]; then
+# externally managed (PEP 668) and Homebrew says not to pip-upgrade it. The
+# pip3 shim is under ~/.pyenv even when `pyenv global system` hands it to
+# Homebrew's Python, so ask pyenv which pip3 it really runs.
+PYENV_PIP3=""
+if command -v pyenv &>/dev/null; then
+    PYENV_PIP3="$(pyenv which pip3 2>/dev/null)" || PYENV_PIP3=""
+fi
+if [[ -n "${PYENV_ROOT:-}" && "$PYENV_PIP3" == "${PYENV_ROOT}/versions/"* ]]; then
     run_step "Upgrading pip, setuptools, wheel (pyenv)" \
         pip3 install --upgrade pip setuptools wheel
 
@@ -270,8 +280,8 @@ if [[ "$(command -v pip3 || true)" == "${HOME}/.pyenv/"* ]]; then
     PYTHON_DONE=true
 fi
 if ! $PYTHON_DONE; then
-    log "  No pipx or pyenv — skipping (Homebrew Python updates with brew upgrade)"
-    add_summary "Python: Skipped (no pipx or pyenv)"
+    log "  No pipx or pyenv-managed Python — skipping (Homebrew Python updates with brew upgrade)"
+    add_summary "Python: Skipped (no pipx or pyenv-managed Python)"
 fi
 
 # ─── 8. Ruby Gems ─────────────────────────────────────────────
