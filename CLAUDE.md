@@ -91,7 +91,7 @@ When adding a new update section that depends on a tool installed in a non-stand
 - pyenv leaves shims for every tool any Python version ever had, so `command -v pipx` can point to a dead shim. Use `pyenv which <tool>` to find the real binary.
 - Never pip-upgrade Homebrew Python (it's externally managed under PEP 668) or run `gem update --system` on Homebrew Ruby. Use pipx, and follow `brew info ruby`.
 - Test PATH and tool-detection changes with stub scripts in a temp dir on `PATH`, not with real installs.
-- To check an installed agent: `launchctl kickstart -k gui/$(id -u)/com.craigfletcher.daily-update`, then `launchctl print gui/$(id -u)/com.craigfletcher.daily-update | grep 'last exit'`.
+- To check an installed agent: `launchctl kickstart gui/$(id -u)/com.craigfletcher.daily-update` (no `-k`: that kills a run in progress). Wait until `launchctl print gui/$(id -u)/com.craigfletcher.daily-update | grep -E 'state|last exit'` shows `state = not running` on its first line, then read `last exit code`. The day's log in `~/.local/log/` has the detail.
 
 ## Shared repository guidance
 
